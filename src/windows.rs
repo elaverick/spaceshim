@@ -238,10 +238,12 @@ fn launch_elevated_and_wait(
         error
     })?;
 
-    let verb = to_wide(OsStr::new("runas"));
+    // ShellExecuteExW requires every string pointer in SHELLEXECUTEINFO
+    // to reference a NUL-terminated UTF-16 string.
+    let verb = nul_terminated(to_wide(OsStr::new("runas")));
     // Resolve the executable through the exefile ProgID directly rather than
     // relying on the .exe extension's association mapping.
-    let executable_class = to_wide(OsStr::new("exefile"));
+    let executable_class = nul_terminated(to_wide(OsStr::new("exefile")));
     let parameters = shell_parameter_string(arguments);
     let parameters = if parameters.is_empty() {
         None
