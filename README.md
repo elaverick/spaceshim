@@ -49,7 +49,10 @@ child's exit code. The current working directory, environment, startup
 information, and inheritable handles are passed through.
 
 When recovery is ambiguous or unsupported, SpaceShim fails closed rather than
-guessing and launching a potentially unrelated program.
+guessing and launching a potentially unrelated program. Repeated spaces or
+tabs in the part of the command line corresponding to `USERPROFILE` are
+mapped back to the actual profile path. Whitespace elsewhere in the executable
+path and arguments is left untouched.
 
 ### Diagnostics
 
@@ -58,8 +61,10 @@ Every invocation appends diagnostics to:
 `%TEMP%\\spaceshim.log`
 
 The log records the raw command line, `USERPROFILE`, the shim image path,
-the recovered executable, the preserved argument suffix, the final child
-command line, process creation, exit code, and any recovery or launch errors.
+whether the profile prefix matched, every executable candidate checked and
+whether it exists, the recovered executable, the preserved argument suffix,
+the final child command line, process creation, exit code, and any recovery
+or launch errors.
 The same messages are sent to the Windows debugger output stream
 (`OutputDebugStringW`). This is useful when the shim has no visible console.
 
