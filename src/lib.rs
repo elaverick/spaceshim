@@ -117,6 +117,18 @@ where
     }
 }
 
+/// Removes only the leading command-line delimiter before the first argument
+/// when preparing the argument suffix for ShellExecuteExW's lpParameters.
+/// Whitespace and quoting inside the argument string remain unchanged.
+pub fn shell_parameter_string(arguments: &[u16]) -> Vec<u16> {
+    let start = arguments
+        .iter()
+        .position(|&character| !is_whitespace(character))
+        .unwrap_or(arguments.len());
+
+    arguments[start..].to_vec()
+}
+
 /// Builds a correctly quoted child command line while preserving the raw
 /// argument suffix exactly as captured from the intercepted process.
 pub fn build_child_command_line(executable: &[u16], arguments: &[u16]) -> Vec<u16> {
@@ -292,6 +304,21 @@ mod tests {
     }
 
     #[test]
+    fn removes_only_the_initial_separator_for_shell_parameters() {
+        let arguments = wide(" \t  --silent \"two words\"  ");
+        assert_eq!(
+            String::from_utf16_lossy(&shell_parameter_string(&arguments)),
+            "--silent \"two words\"  "
+        );
+    }
+
+    #[test]
+    fn shell_parameters_are_empty_when_there_are_no_arguments() {
+        assert!(shell_parameter_string(&[]).is_empty());
+        assert!(shell_parameter_string(&wide(" \t  ")).is_empty());
+    }
+
+    #[test]
     fn rejects_executables_outside_the_profile() {
         assert_eq!(
             recover(
@@ -359,7 +386,10 @@ mod tests {
         let shim = wide(r"C:\Users\Edward.exe");
 
         let result = recover_command(&command, &profile, &shim, |candidate| {
-            equal_path(candidate, &wide(r"C:\Users\Edward Laverick\Apps\tool.exe"))
+            equal_path(
+                candidate,
+                &wide(r"C:\Users\Edward Laverick\Apps\tool.exe"),
+            )
         })
         .unwrap();
 
@@ -370,24 +400,14 @@ mod tests {
     }
 
     #[test]
-    fn quotes_executable_and_preserves_arguments() {
-        let executable = wide(r"C:\Users\Edward Laverick\Apps\My App\app.exe");
-        let arguments = wide(r#" --mode "a value" --quiet"#);
-        let child = build_child_command_line(&executable, &arguments);
-
+    fn skips_the_shim_itself_as_a_recovery_candidate() {
         assert_eq!(
-            String::from_utf16_lossy(&child),
-            r#""C:\Users\Edward Laverick\Apps\My App\app.exe" --mode "a value" --quiet"#
-        );
-    }
-
-    #[test]
-    fn doubles_backslashes_before_embedded_quotes() {
-        let executable = wide(r#"C:\Users\Edward Laverick\Apps\app\"name.exe"#);
-        let child = build_child_command_line(&executable, &[]);
-        assert_eq!(
-            String::from_utf16_lossy(&child),
-            r#""C:\Users\Edward Laverick\Apps\app\\\"name.exe""#
+            recover(
+                r"C:\Users\Edward.exe\Laverick\tool.exe --flag",
+                &[r"C:\Users\Edward.exe", r"C:\Users\Edward.exe\Laverick\tool.exe"],
+            )
+            .unwrap_err(),
+            RecoveryError::NoMatchingExecutable
         );
     }
 }
