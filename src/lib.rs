@@ -17,11 +17,66 @@ pub enum RecoveryError {
     AmbiguousExecutable,
 }
 
+/// Returns the offset immediately after a profile path at the start of a
+/// command line. Whitespace runs in the input may be longer than those in the
+/// actual profile path; callers should use the profile itself when rebuilding
+/// the canonical path.
+///
+/// This is intentionally limited to matching the known profile prefix. It
+/// does not normalise whitespace in the rest of the executable path or args.
+pub fn profile_prefix_match_len(command_line: &[u16], profile: &[u16]) -> Option<usize> {
+    let start = skip_whitespace(command_line, 0);
+    let command_line = &command_line[start..];
+    let profile = trim_trailing_separators(profile);
+
+    if profile.is_empty() {
+        return None;
+    }
+
+    let mut command_index = 0;
+    let mut profile_index = 0;
+
+    while profile_index < profile.len() {
+        if is_whitespace(profile[profile_index]) {
+            if command_index >= command_line.len()
+                || !is_whitespace(command_line[command_index])
+            {
+                return None;
+            }
+
+            while profile_index < profile.len() && is_whitespace(profile[profile_index]) {
+                profile_index += 1;
+            }
+            while command_index < command_line.len()
+                && is_whitespace(command_line[command_index])
+            {
+                command_index += 1;
+            }
+        } else {
+            let actual = *command_line.get(command_index)?;
+            if !ascii_or_unicode_case_eq(actual, profile[profile_index]) {
+                return None;
+            }
+            command_index += 1;
+            profile_index += 1;
+        }
+    }
+
+    if command_index >= command_line.len()
+        || !is_path_separator(command_line[command_index])
+    {
+        return None;
+    }
+
+    Some(start + command_index)
+}
+
 /// Finds the intended executable in an unquoted command line.
 ///
-/// The recovery is deliberately constrained to the current user's profile.
-/// Each .exe or .com boundary is tested as a possible executable path.
-/// Exactly one existing executable (other than the shim itself) must match;
+/// Recovery is constrained to the current user's profile. Whitespace runs in
+/// the profile prefix are mapped back to USERPROFILE, while the remainder of
+/// the candidate path is preserved exactly. Each .exe or .com boundary is
+/// tested against the filesystem. Exactly one existing candidate must match;
 /// otherwise recovery fails closed.
 ///
 /// is_file is injected so the parser can be tested without Windows APIs.
@@ -34,26 +89,27 @@ pub fn recover_command<F>(
 where
     F: FnMut(&[u16]) -> bool,
 {
+    let profile_end = profile_prefix_match_len(command_line, profile)
+        .ok_or(RecoveryError::CommandLineDoesNotStartWithProfile)?;
+    let profile = trim_trailing_separators(profile);
     let start = skip_whitespace(command_line, 0);
     let command_line = &command_line[start..];
-    let profile = trim_trailing_separators(profile);
-
-    if profile.is_empty()
-        || command_line.first() == Some(&(b'"' as u16))
-        || !starts_with_path(command_line, profile)
-    {
-        return Err(RecoveryError::CommandLineDoesNotStartWithProfile);
-    }
+    let profile_end = profile_end - start;
 
     let mut matches: Vec<(Vec<u16>, usize)> = Vec::new();
 
-    for end in executable_boundaries(command_line) {
-        let candidate = &command_line[..end];
-        if equal_path(candidate, shim_path) {
+    for end in executable_boundaries(command_line, profile_end) {
+        // Rebuild the profile portion from USERPROFILE so doubled spaces or
+        // other harmless whitespace expansion in that prefix cannot leak
+        // into the path used for filesystem lookup or process creation.
+        let mut candidate = profile.to_vec();
+        candidate.extend_from_slice(&command_line[profile_end..end]);
+
+        if equal_path(&candidate, shim_path) {
             continue;
         }
-        if is_file(candidate) {
-            matches.push((candidate.to_vec(), end));
+        if is_file(&candidate) {
+            matches.push((candidate, end));
         }
     }
 
@@ -97,13 +153,13 @@ pub fn build_child_command_line(executable: &[u16], arguments: &[u16]) -> Vec<u1
     quoted
 }
 
-fn executable_boundaries(command_line: &[u16]) -> Vec<usize> {
+fn executable_boundaries(command_line: &[u16], start: usize) -> Vec<usize> {
     let mut boundaries = Vec::new();
 
-    for (index, window) in command_line.windows(4).enumerate() {
+    for (offset, window) in command_line[start..].windows(4).enumerate() {
         let is_exe = ascii_matches(window, b".exe");
         let is_com = ascii_matches(window, b".com");
-        let end = index + 4;
+        let end = start + offset + 4;
 
         if (is_exe || is_com) && (end == command_line.len() || is_whitespace(command_line[end])) {
             boundaries.push(end);
@@ -128,14 +184,16 @@ fn ascii_matches(value: &[u16], expected: &[u8; 4]) -> bool {
             })
 }
 
-fn starts_with_path(value: &[u16], prefix: &[u16]) -> bool {
-    if value.len() <= prefix.len() {
-        return false;
+fn ascii_or_unicode_case_eq(left: u16, right: u16) -> bool {
+    if left == right {
+        return true;
     }
 
-    let value_prefix = String::from_utf16_lossy(&value[..prefix.len()]);
-    let expected = String::from_utf16_lossy(prefix);
-    value_prefix.to_lowercase() == expected.to_lowercase() && is_path_separator(value[prefix.len()])
+    // Windows paths are case-insensitive. This simple fallback handles ASCII
+    // case explicitly; for non-ASCII UTF-16 units use Rust's Unicode mapping.
+    let left = String::from_utf16_lossy(&[left]).to_lowercase();
+    let right = String::from_utf16_lossy(&[right]).to_lowercase();
+    left == right
 }
 
 fn equal_path(left: &[u16], right: &[u16]) -> bool {
@@ -200,6 +258,21 @@ mod tests {
             String::from_utf16_lossy(&result.arguments),
             r#" --verbose "two words" --path=C:\Temp"#
         );
+    }
+
+    #[test]
+    fn recovers_profile_with_repeated_space_in_command_line() {
+        let result = recover(
+            r"C:\Users\Edward  Laverick\bin\git-askpass.exe",
+            &[r"C:\Users\Edward Laverick\bin\git-askpass.exe"],
+        )
+        .unwrap();
+
+        assert_eq!(
+            String::from_utf16_lossy(&result.executable),
+            r"C:\Users\Edward Laverick\bin\git-askpass.exe"
+        );
+        assert!(result.arguments.is_empty());
     }
 
     #[test]
@@ -298,7 +371,7 @@ mod tests {
 
         assert_eq!(
             String::from_utf16_lossy(&result.executable),
-            r"c:\users\EDWARD LAVERICK\Apps\tool.exe"
+            r"C:\Users\Edward Laverick\Apps\tool.exe"
         );
     }
 
