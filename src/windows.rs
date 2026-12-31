@@ -19,7 +19,8 @@ use windows_sys::Win32::System::Threading::{
     STARTUPINFOW, WaitForSingleObject,
 };
 use windows_sys::Win32::UI::Shell::{
-    SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW,
+    SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW,
+    ShellExecuteExW,
 };
 
 use spaceshim::{
@@ -29,6 +30,7 @@ use spaceshim::{
 
 const ERROR_ELEVATION_REQUIRED: u32 = 740;
 const ERROR_CANCELLED: u32 = 1223;
+const ERROR_NO_ASSOCIATION: u32 = 1155;
 const RPC_E_CHANGED_MODE: i32 = 0x8001_0106_u32 as i32;
 
 struct LaunchOutcome {
@@ -246,7 +248,7 @@ fn launch_elevated_and_wait(
 
     let mut execute_info: SHELLEXECUTEINFOW = unsafe { std::mem::zeroed() };
     execute_info.cbSize = std::mem::size_of::<SHELLEXECUTEINFOW>() as u32;
-    execute_info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC;
+    execute_info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI;
     execute_info.lpVerb = verb.as_ptr();
     execute_info.lpFile = application_name.as_ptr();
     execute_info.lpParameters = parameters.as_ref().map_or(null(), |value| value.as_ptr());
@@ -264,6 +266,12 @@ fn launch_elevated_and_wait(
                 io::ErrorKind::Interrupted,
                 "UAC elevation was cancelled by the user",
             ));
+        }
+
+        if error_code == ERROR_NO_ASSOCIATION {
+            log_message(
+                "ShellExecuteExW could not resolve the runas operation for this executable (ERROR_NO_ASSOCIATION, 1155); the Windows .exe/exefile shell association may be missing or damaged",
+            );
         }
 
         let error = io::Error::from_raw_os_error(error_code as i32);

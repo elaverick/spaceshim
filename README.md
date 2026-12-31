@@ -54,7 +54,10 @@ its standard UAC consent prompt for that recovered executable. SpaceShim
 never elevates merely because it encountered an executable: the fallback is
 used only after the normal creation attempt specifically reports error 740.
 If the user cancels the prompt, the executable is not started and the
-cancellation is logged.
+cancellation is logged. Shell error dialogs are suppressed so failures are
+reported in the diagnostic log; Windows security prompts remain enabled.
+A no-association error (1155) is logged explicitly because it can indicate a
+missing or damaged Windows executable/runas association.
 
 The elevated fallback preserves the recovered executable path and arguments
 and uses the current working directory. Windows manages the elevation and
