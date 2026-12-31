@@ -49,8 +49,23 @@ child's exit code. The current working directory, environment, startup
 information, and inheritable handles are passed through.
 
 When recovery is ambiguous or unsupported, SpaceShim fails closed rather than
-guessing and launching a potentially unrelated program. Errors are sent to
-the Windows debugger output stream.
+guessing and launching a potentially unrelated program.
+
+### Diagnostics
+
+Every invocation appends diagnostics to:
+
+`%TEMP%\\spaceshim.log`
+
+The log records the raw command line, `USERPROFILE`, the shim image path,
+the recovered executable, the preserved argument suffix, the final child
+command line, process creation, exit code, and any recovery or launch errors.
+The same messages are sent to the Windows debugger output stream
+(`OutputDebugStringW`). This is useful when the shim has no visible console.
+
+After testing a failing application, open `%TEMP%\\spaceshim.log` and check
+whether a new invocation entry appears. If the file is not created, use a
+debugger such as DebugView to check the debugger output stream.
 
 ## Limitations
 
