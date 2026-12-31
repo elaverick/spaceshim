@@ -341,7 +341,7 @@ struct ComApartment {
 impl ComApartment {
     fn initialize() -> io::Result<Self> {
         let result =
-            unsafe { CoInitializeEx(null(), COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
+            unsafe { CoInitializeEx(null(), (COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) as u32) };
 
         if result < 0 && result != RPC_E_CHANGED_MODE {
             return Err(io::Error::other(format!(
