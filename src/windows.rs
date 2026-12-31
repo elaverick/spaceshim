@@ -84,6 +84,7 @@ fn format_recovery_error(error: RecoveryError) -> String {
 
 fn launch_and_wait(application_name: &[u16], command_line: &mut [u16]) -> io::Result<u32> {
     let mut startup: STARTUPINFOW = unsafe { std::mem::zeroed() };
+    startup.cb = std::mem::size_of::<STARTUPINFOW>() as u32;
     unsafe {
         GetStartupInfoW(&mut startup);
     }
