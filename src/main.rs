@@ -1,13 +1,22 @@
-#![cfg_attr(windows, windows_subsystem = "console")]
+#![cfg_attr(windows, windows_subsystem = "windows")]
+
+mod command_line;
 
 #[cfg(windows)]
 mod windows;
 
 #[cfg(windows)]
 fn main() {
-    if let Err(error) = windows::run() {
-        eprintln!("spaceshim: {error}");
-        std::process::exit(1);
+    let exit_code = match windows::run() {
+        Ok(code) => code,
+        Err(error) => {
+            windows::debug_error(&error);
+            1
+        }
+    };
+
+    unsafe {
+        windows_sys::Win32::System::Threading::ExitProcess(exit_code);
     }
 }
 
