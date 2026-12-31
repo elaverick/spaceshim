@@ -41,8 +41,8 @@ pub fn run() -> Result<u32, String> {
     let profile = std::env::var_os("USERPROFILE")
         .map(PathBuf::from)
         .ok_or_else(|| "USERPROFILE is not set".to_string())?;
-    let shim = std::env::current_exe()
-        .map_err(|error| format!("cannot determine shim path: {error}"))?;
+    let shim =
+        std::env::current_exe().map_err(|error| format!("cannot determine shim path: {error}"))?;
 
     log_message(&format!("USERPROFILE: {}", profile.display()));
     log_message(&format!("running image: {}", shim.display()));
@@ -143,7 +143,10 @@ fn launch_and_wait(application_name: &[u16], command_line: &mut [u16]) -> io::Re
         return Err(error);
     }
 
-    log_message(&format!("child process created: pid {}", process.dwProcessId));
+    log_message(&format!(
+        "child process created: pid {}",
+        process.dwProcessId
+    ));
 
     let wait_result = unsafe { WaitForSingleObject(process.hProcess, u32::MAX) };
     let mut exit_code = 1u32;
