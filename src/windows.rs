@@ -2,7 +2,7 @@ use std::ffi::OsStr;
 use std::io;
 use std::os::windows::ffi::OsStrExt;
 use std::path::PathBuf;
-use std::ptr::{null, null_mut};
+use std::ptr::null;
 
 use windows_sys::Win32::Foundation::{
     CloseHandle, GetLastError, WAIT_OBJECT_0,
@@ -17,7 +17,7 @@ use windows_sys::Win32::System::Threading::{
     PROCESS_INFORMATION, STARTUPINFOW,
 };
 
-use spaceshim::{recover_command, RecoveryError};
+use spaceshim::{build_child_command_line, recover_command, RecoveryError};
 
 /// Capture the original command line, find the intended executable, and run it.
 pub fn run() -> Result<u32, String> {
@@ -40,8 +40,8 @@ pub fn run() -> Result<u32, String> {
     .map_err(format_recovery_error)?;
 
     let application_name = nul_terminated(recovered.executable.clone());
-    let mut child_command_line = quote_argument(&recovered.executable);
-    child_command_line.extend_from_slice(&recovered.arguments);
+    let mut child_command_line =
+        build_child_command_line(&recovered.executable, &recovered.arguments);
     child_command_line.push(0);
 
     launch_and_wait(&application_name, &mut child_command_line)
@@ -134,40 +134,12 @@ fn launch_and_wait(
     }
 
     if wait_result != WAIT_OBJECT_0 {
-        return Err(io::Error::new(
-            io::ErrorKind::Other,
+        return Err(io::Error::other(
             "waiting for the original application failed",
         ));
     }
 
     Ok(exit_code)
-}
-
-fn quote_argument(argument: &[u16]) -> Vec<u16> {
-    let mut quoted = Vec::with_capacity(argument.len() + 2);
-    quoted.push(b'"' as u16);
-
-    let mut backslashes = 0usize;
-    for &character in argument {
-        match character {
-            value if value == b'\\' as u16 => backslashes += 1,
-            value if value == b'"' as u16 => {
-                quoted.extend(std::iter::repeat_n(b'\\' as u16, backslashes * 2 + 1));
-                quoted.push(value);
-                backslashes = 0;
-            }
-            value => {
-                quoted.extend(std::iter::repeat_n(b'\\' as u16, backslashes));
-                quoted.push(value);
-                backslashes = 0;
-            }
-        }
-    }
-
-    // Backslashes immediately before the closing quote must be doubled.
-    quoted.extend(std::iter::repeat_n(b'\\' as u16, backslashes * 2));
-    quoted.push(b'"' as u16);
-    quoted
 }
 
 fn to_wide(value: &OsStr) -> Vec<u16> {
