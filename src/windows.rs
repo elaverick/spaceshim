@@ -16,7 +16,9 @@ use windows_sys::Win32::System::Threading::{
     WaitForSingleObject,
 };
 
-use spaceshim::{RecoveryError, build_child_command_line, recover_command};
+use spaceshim::{
+    RecoveryError, build_child_command_line, profile_prefix_match_len, recover_command,
+};
 
 /// Capture the original command line, find the intended executable, and run it.
 pub fn run() -> Result<u32, String> {
@@ -50,8 +52,27 @@ pub fn run() -> Result<u32, String> {
     let profile_wide = to_wide(profile.as_os_str());
     let shim_wide = to_wide(shim.as_os_str());
 
-    let recovered = recover_command(&command_line, &profile_wide, &shim_wide, is_file)
-        .map_err(format_recovery_error)?;
+    match profile_prefix_match_len(&command_line, &profile_wide) {
+        Some(offset) => log_message(&format!(
+            "profile prefix matched (including whitespace normalisation) at UTF-16 offset {offset}"
+        )),
+        None => log_message("profile prefix did not match the original command line"),
+    }
+
+    let recovered = recover_command(
+        &command_line,
+        &profile_wide,
+        &shim_wide,
+        |candidate| {
+            let exists = is_file(candidate);
+            log_message(&format!(
+                "executable candidate: {:?} (file exists: {exists})",
+                String::from_utf16_lossy(candidate)
+            ));
+            exists
+        },
+    )
+    .map_err(format_recovery_error)?;
 
     let executable = String::from_utf16_lossy(&recovered.executable);
     let arguments = String::from_utf16_lossy(&recovered.arguments);
