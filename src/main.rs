@@ -1,7 +1,5 @@
 #![cfg_attr(windows, windows_subsystem = "windows")]
 
-mod command_line;
-
 #[cfg(windows)]
 mod windows;
 
