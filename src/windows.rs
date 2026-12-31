@@ -4,12 +4,8 @@ use std::os::windows::ffi::OsStrExt;
 use std::path::PathBuf;
 use std::ptr::null;
 
-use windows_sys::Win32::Foundation::{
-    CloseHandle, GetLastError, WAIT_OBJECT_0,
-};
-use windows_sys::Win32::Storage::FileSystem::{
-    GetFileAttributesW, INVALID_FILE_ATTRIBUTES,
-};
+use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, WAIT_OBJECT_0};
+use windows_sys::Win32::Storage::FileSystem::{GetFileAttributesW, INVALID_FILE_ATTRIBUTES};
 use windows_sys::Win32::System::Diagnostics::Debug::OutputDebugStringW;
 use windows_sys::Win32::System::Environment::GetCommandLineW;
 use windows_sys::Win32::System::Threading::{
@@ -17,7 +13,7 @@ use windows_sys::Win32::System::Threading::{
     PROCESS_INFORMATION, STARTUPINFOW,
 };
 
-use spaceshim::{build_child_command_line, recover_command, RecoveryError};
+use spaceshim::{RecoveryError, build_child_command_line, recover_command};
 
 /// Capture the original command line, find the intended executable, and run it.
 pub fn run() -> Result<u32, String> {
@@ -25,19 +21,14 @@ pub fn run() -> Result<u32, String> {
     let profile = std::env::var_os("USERPROFILE")
         .map(PathBuf::from)
         .ok_or_else(|| "USERPROFILE is not set".to_string())?;
-    let shim = std::env::current_exe()
-        .map_err(|error| format!("cannot determine shim path: {error}"))?;
+    let shim =
+        std::env::current_exe().map_err(|error| format!("cannot determine shim path: {error}"))?;
 
     let profile_wide = to_wide(profile.as_os_str());
     let shim_wide = to_wide(shim.as_os_str());
 
-    let recovered = recover_command(
-        &command_line,
-        &profile_wide,
-        &shim_wide,
-        is_file,
-    )
-    .map_err(format_recovery_error)?;
+    let recovered = recover_command(&command_line, &profile_wide, &shim_wide, is_file)
+        .map_err(format_recovery_error)?;
 
     let application_name = nul_terminated(recovered.executable.clone());
     let mut child_command_line =
@@ -84,10 +75,7 @@ fn format_recovery_error(error: RecoveryError) -> String {
     }
 }
 
-fn launch_and_wait(
-    application_name: &[u16],
-    command_line: &mut [u16],
-) -> io::Result<u32> {
+fn launch_and_wait(application_name: &[u16], command_line: &mut [u16]) -> io::Result<u32> {
     let mut startup: STARTUPINFOW = unsafe { std::mem::zeroed() };
     unsafe {
         GetStartupInfoW(&mut startup);
@@ -110,7 +98,9 @@ fn launch_and_wait(
     };
 
     if created == 0 {
-        return Err(io::Error::from_raw_os_error(unsafe { GetLastError() } as i32));
+        return Err(io::Error::from_raw_os_error(
+            unsafe { GetLastError() } as i32
+        ));
     }
 
     let wait_result = unsafe { WaitForSingleObject(process.hProcess, u32::MAX) };
