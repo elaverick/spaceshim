@@ -398,16 +398,17 @@ mod tests {
 
     #[test]
     fn skips_the_shim_itself_as_a_recovery_candidate() {
-        assert_eq!(
-            recover(
-                r"C:\Users\Edward.exe\Laverick\tool.exe --flag",
-                &[
-                    r"C:\Users\Edward.exe",
-                    r"C:\Users\Edward.exe\Laverick\tool.exe"
-                ],
-            )
-            .unwrap_err(),
-            RecoveryError::NoMatchingExecutable
-        );
+        let command = wide(r"C:\Users\Edward.exe\Laverick\tool.exe --flag");
+        let profile = wide(r"C:\Users\Edward.exe\Laverick");
+        let shim = wide(r"C:\Users\Edward.exe\Laverick\tool.exe");
+        let mut checked_for_file = false;
+
+        let result = recover_command(&command, &profile, &shim, |_| {
+            checked_for_file = true;
+            true
+        });
+
+        assert_eq!(result, Err(RecoveryError::NoMatchingExecutable));
+        assert!(!checked_for_file);
     }
 }
