@@ -251,10 +251,8 @@ fn launch_elevated_and_wait(
 
     let mut execute_info: SHELLEXECUTEINFOW = unsafe { std::mem::zeroed() };
     execute_info.cbSize = std::mem::size_of::<SHELLEXECUTEINFOW>() as u32;
-    execute_info.fMask = SEE_MASK_NOCLOSEPROCESS
-        | SEE_MASK_NOASYNC
-        | SEE_MASK_FLAG_NO_UI
-        | SEE_MASK_CLASSNAME;
+    execute_info.fMask =
+        SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI | SEE_MASK_CLASSNAME;
     execute_info.lpVerb = verb.as_ptr();
     execute_info.lpFile = application_name.as_ptr();
     execute_info.lpParameters = parameters.as_ref().map_or(null(), |value| value.as_ptr());
