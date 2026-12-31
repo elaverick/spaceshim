@@ -21,6 +21,10 @@ use spaceshim::{RecoveryError, build_child_command_line, recover_command};
 /// Capture the original command line, find the intended executable, and run it.
 pub fn run() -> Result<u32, String> {
     log_message("invoked");
+    log_message(&format!(
+        "diagnostic log file: {}",
+        std::env::temp_dir().join("spaceshim.log").display()
+    ));
 
     // A GUI-subsystem shim does not automatically attach to a console parent.
     // Attach when one exists so console children inherit the same console.
@@ -59,6 +63,10 @@ pub fn run() -> Result<u32, String> {
         build_child_command_line(&recovered.executable, &recovered.arguments);
     child_command_line.push(0);
 
+    log_message(&format!(
+        "child command line: {:?}",
+        String::from_utf16_lossy(&child_command_line[..child_command_line.len() - 1])
+    ));
     log_message(&format!(
         "launching with explicit application name: {executable:?}"
     ));
