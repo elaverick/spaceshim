@@ -38,18 +38,14 @@ pub fn profile_prefix_match_len(command_line: &[u16], profile: &[u16]) -> Option
 
     while profile_index < profile.len() {
         if is_whitespace(profile[profile_index]) {
-            if command_index >= command_line.len()
-                || !is_whitespace(command_line[command_index])
-            {
+            if command_index >= command_line.len() || !is_whitespace(command_line[command_index]) {
                 return None;
             }
 
             while profile_index < profile.len() && is_whitespace(profile[profile_index]) {
                 profile_index += 1;
             }
-            while command_index < command_line.len()
-                && is_whitespace(command_line[command_index])
-            {
+            while command_index < command_line.len() && is_whitespace(command_line[command_index]) {
                 command_index += 1;
             }
         } else {
@@ -62,9 +58,7 @@ pub fn profile_prefix_match_len(command_line: &[u16], profile: &[u16]) -> Option
         }
     }
 
-    if command_index >= command_line.len()
-        || !is_path_separator(command_line[command_index])
-    {
+    if command_index >= command_line.len() || !is_path_separator(command_line[command_index]) {
         return None;
     }
 
