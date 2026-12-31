@@ -59,19 +59,14 @@ pub fn run() -> Result<u32, String> {
         None => log_message("profile prefix did not match the original command line"),
     }
 
-    let recovered = recover_command(
-        &command_line,
-        &profile_wide,
-        &shim_wide,
-        |candidate| {
-            let exists = is_file(candidate);
-            log_message(&format!(
-                "executable candidate: {:?} (file exists: {exists})",
-                String::from_utf16_lossy(candidate)
-            ));
-            exists
-        },
-    )
+    let recovered = recover_command(&command_line, &profile_wide, &shim_wide, |candidate| {
+        let exists = is_file(candidate);
+        log_message(&format!(
+            "executable candidate: {:?} (file exists: {exists})",
+            String::from_utf16_lossy(candidate)
+        ));
+        exists
+    })
     .map_err(format_recovery_error)?;
 
     let executable = String::from_utf16_lossy(&recovered.executable);
