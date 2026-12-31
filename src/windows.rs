@@ -6,6 +6,7 @@ use std::ptr::null;
 
 use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, WAIT_OBJECT_0};
 use windows_sys::Win32::Storage::FileSystem::{GetFileAttributesW, INVALID_FILE_ATTRIBUTES};
+use windows_sys::Win32::System::Console::{AttachConsole, ATTACH_PARENT_PROCESS};
 use windows_sys::Win32::System::Diagnostics::Debug::OutputDebugStringW;
 use windows_sys::Win32::System::Environment::GetCommandLineW;
 use windows_sys::Win32::System::Threading::{
@@ -17,6 +18,12 @@ use spaceshim::{RecoveryError, build_child_command_line, recover_command};
 
 /// Capture the original command line, find the intended executable, and run it.
 pub fn run() -> Result<u32, String> {
+    // A GUI-subsystem shim does not automatically attach to a console parent.
+    // Attach when one exists so console children inherit the same console.
+    unsafe {
+        AttachConsole(ATTACH_PARENT_PROCESS);
+    }
+
     let command_line = current_command_line()?;
     let profile = std::env::var_os("USERPROFILE")
         .map(PathBuf::from)
