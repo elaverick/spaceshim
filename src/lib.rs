@@ -386,10 +386,7 @@ mod tests {
         let shim = wide(r"C:\Users\Edward.exe");
 
         let result = recover_command(&command, &profile, &shim, |candidate| {
-            equal_path(
-                candidate,
-                &wide(r"C:\Users\Edward Laverick\Apps\tool.exe"),
-            )
+            equal_path(candidate, &wide(r"C:\Users\Edward Laverick\Apps\tool.exe"))
         })
         .unwrap();
 
@@ -404,7 +401,10 @@ mod tests {
         assert_eq!(
             recover(
                 r"C:\Users\Edward.exe\Laverick\tool.exe --flag",
-                &[r"C:\Users\Edward.exe", r"C:\Users\Edward.exe\Laverick\tool.exe"],
+                &[
+                    r"C:\Users\Edward.exe",
+                    r"C:\Users\Edward.exe\Laverick\tool.exe"
+                ],
             )
             .unwrap_err(),
             RecoveryError::NoMatchingExecutable

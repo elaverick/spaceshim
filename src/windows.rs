@@ -9,7 +9,7 @@ use std::time::{SystemTime, UNIX_EPOCH};
 use windows_sys::Win32::Foundation::{CloseHandle, GetLastError, WAIT_OBJECT_0};
 use windows_sys::Win32::Storage::FileSystem::{GetFileAttributesW, INVALID_FILE_ATTRIBUTES};
 use windows_sys::Win32::System::Com::{
-    CoInitializeEx, CoUninitialize, COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE,
+    COINIT_APARTMENTTHREADED, COINIT_DISABLE_OLE1DDE, CoInitializeEx, CoUninitialize,
 };
 use windows_sys::Win32::System::Console::{ATTACH_PARENT_PROCESS, AttachConsole};
 use windows_sys::Win32::System::Diagnostics::Debug::OutputDebugStringW;
@@ -19,7 +19,7 @@ use windows_sys::Win32::System::Threading::{
     STARTUPINFOW, WaitForSingleObject,
 };
 use windows_sys::Win32::UI::Shell::{
-    ShellExecuteExW, SEE_MASK_NOCLOSEPROCESS, SEE_MASK_NOASYNC, SHELLEXECUTEINFOW,
+    SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW, ShellExecuteExW,
 };
 
 use spaceshim::{
@@ -190,7 +190,9 @@ fn launch_and_wait(
     if created == 0 {
         let error_code = unsafe { GetLastError() };
         let error = io::Error::from_raw_os_error(error_code as i32);
-        log_message(&format!("CreateProcessW failed: {error} (Win32 error {error_code})"));
+        log_message(&format!(
+            "CreateProcessW failed: {error} (Win32 error {error_code})"
+        ));
 
         if error_code == ERROR_ELEVATION_REQUIRED {
             log_message(
@@ -228,7 +230,9 @@ fn launch_elevated_and_wait(
     ));
 
     let _com_apartment = ComApartment::initialize().map_err(|error| {
-        log_message(&format!("COM initialisation for ShellExecuteExW failed: {error}"));
+        log_message(&format!(
+            "COM initialisation for ShellExecuteExW failed: {error}"
+        ));
         error
     })?;
 
@@ -280,9 +284,7 @@ fn launch_elevated_and_wait(
     }
 
     let process_id = unsafe { GetProcessId(execute_info.hProcess) };
-    log_message(&format!(
-        "elevated child process created: pid {process_id}"
-    ));
+    log_message(&format!("elevated child process created: pid {process_id}"));
 
     let exit_code = wait_for_process(execute_info.hProcess)?;
     Ok(LaunchOutcome {
@@ -314,7 +316,7 @@ fn wait_for_process(process: windows_sys::Win32::Foundation::HANDLE) -> io::Resu
     let queried = unsafe { GetExitCodeProcess(process, &mut exit_code) };
     let query_error = if queried == 0 {
         Some(io::Error::from_raw_os_error(
-            unsafe { GetLastError() } as i32,
+            unsafe { GetLastError() } as i32
         ))
     } else {
         None
@@ -338,12 +340,8 @@ struct ComApartment {
 
 impl ComApartment {
     fn initialize() -> io::Result<Self> {
-        let result = unsafe {
-            CoInitializeEx(
-                null(),
-                COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE,
-            )
-        };
+        let result =
+            unsafe { CoInitializeEx(null(), COINIT_APARTMENTTHREADED | COINIT_DISABLE_OLE1DDE) };
 
         if result < 0 && result != RPC_E_CHANGED_MODE {
             return Err(io::Error::other(format!(
