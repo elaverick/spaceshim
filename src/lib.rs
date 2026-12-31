@@ -115,7 +115,7 @@ fn executable_boundaries(command_line: &[u16]) -> Vec<usize> {
 
 fn ascii_matches(value: &[u16], expected: &[u8; 4]) -> bool {
     value.len() == expected.len()
-        && value.iter().zip(expected).all(|(&actual, &expected)| {
+        && value.iter().zip(expected.iter()).all(|(&actual, &expected)| {
             let actual = if (b'A' as u16..=b'Z' as u16).contains(&actual) {
                 actual + 32
             } else {
