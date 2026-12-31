@@ -132,13 +132,11 @@ fn starts_with_path(value: &[u16], prefix: &[u16]) -> bool {
 
     let value_prefix = String::from_utf16_lossy(&value[..prefix.len()]);
     let expected = String::from_utf16_lossy(prefix);
-    value_prefix.to_lowercase() == expected.to_lowercase()
-        && is_path_separator(value[prefix.len()])
+    value_prefix.to_lowercase() == expected.to_lowercase() && is_path_separator(value[prefix.len()])
 }
 
 fn equal_path(left: &[u16], right: &[u16]) -> bool {
-    String::from_utf16_lossy(left).to_lowercase()
-        == String::from_utf16_lossy(right).to_lowercase()
+    String::from_utf16_lossy(left).to_lowercase() == String::from_utf16_lossy(right).to_lowercase()
 }
 
 fn trim_trailing_separators(mut path: &[u16]) -> &[u16] {
@@ -177,7 +175,9 @@ mod tests {
         let shim = wide(r"C:\Users\Edward.exe");
 
         recover_command(&command, &profile, &shim, |candidate| {
-            existing.iter().any(|path| equal_path(candidate, &wide(path)))
+            existing
+                .iter()
+                .any(|path| equal_path(candidate, &wide(path)))
         })
     }
 
