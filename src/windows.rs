@@ -17,7 +17,7 @@ use windows_sys::Win32::System::Threading::{
     PROCESS_INFORMATION, STARTUPINFOW,
 };
 
-use crate::command_line::{recover_command, RecoveryError};
+use spaceshim::{recover_command, RecoveryError};
 
 /// Capture the original command line, find the intended executable, and run it.
 pub fn run() -> Result<u32, String> {
