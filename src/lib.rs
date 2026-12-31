@@ -67,23 +67,62 @@ where
     }
 }
 
+/// Builds a correctly quoted child command line while preserving the raw
+/// argument suffix exactly as captured from the intercepted process.
+pub fn build_child_command_line(executable: &[u16], arguments: &[u16]) -> Vec<u16> {
+    let mut quoted = Vec::with_capacity(executable.len() + arguments.len() + 3);
+    quoted.push(b'"' as u16);
+
+    let mut backslashes = 0usize;
+    for &character in executable {
+        match character {
+            value if value == b'\\' as u16 => backslashes += 1,
+            value if value == b'"' as u16 => {
+                quoted.extend(std::iter::repeat_n(b'\\' as u16, backslashes * 2 + 1));
+                quoted.push(value);
+                backslashes = 0;
+            }
+            value => {
+                quoted.extend(std::iter::repeat_n(b'\\' as u16, backslashes));
+                quoted.push(value);
+                backslashes = 0;
+            }
+        }
+    }
+
+    // Backslashes immediately before the closing quote must be doubled.
+    quoted.extend(std::iter::repeat_n(b'\\' as u16, backslashes * 2));
+    quoted.push(b'"' as u16);
+    quoted.extend_from_slice(arguments);
+    quoted
+}
+
 fn executable_boundaries(command_line: &[u16]) -> Vec<usize> {
     let mut boundaries = Vec::new();
 
     for (index, window) in command_line.windows(4).enumerate() {
-        let extension = window.iter().map(|c| c.to_ascii_lowercase()).collect::<Vec<_>>();
-        let is_exe = extension == [b'.' as u16, b'e' as u16, b'x' as u16, b'e' as u16];
-        let is_com = extension == [b'.' as u16, b'c' as u16, b'o' as u16, b'm' as u16];
+        let is_exe = ascii_matches(window, b".exe");
+        let is_com = ascii_matches(window, b".com");
         let end = index + 4;
 
-        if (is_exe || is_com)
-            && (end == command_line.len() || is_whitespace(command_line[end]))
-        {
+        if (is_exe || is_com) && (end == command_line.len() || is_whitespace(command_line[end])) {
             boundaries.push(end);
         }
     }
 
     boundaries
+}
+
+fn ascii_matches(value: &[u16], expected: &[u8; 4]) -> bool {
+    value.len() == expected.len()
+        && value.iter().zip(expected).all(|(&actual, &expected)| {
+            let actual = if (b'A' as u16..=b'Z' as u16).contains(&actual) {
+                actual + 32
+            } else {
+                actual
+            };
+            actual == expected as u16
+        })
 }
 
 fn starts_with_path(value: &[u16], prefix: &[u16]) -> bool {
@@ -183,7 +222,7 @@ mod tests {
     }
 
     #[test]
-    fn rejects_the_shim_itself_as_the_target() {
+    fn rejects_executables_outside_the_profile() {
         assert_eq!(
             recover(
                 r"C:\Users\Edward.exe --something",
@@ -257,6 +296,28 @@ mod tests {
         assert_eq!(
             String::from_utf16_lossy(&result.executable),
             r"c:\users\EDWARD LAVERICK\Apps\tool.exe"
+        );
+    }
+
+    #[test]
+    fn quotes_executable_and_preserves_arguments() {
+        let executable = wide(r"C:\Users\Edward Laverick\Apps\My App\app.exe");
+        let arguments = wide(r#" --mode "a value" --quiet"#);
+        let child = build_child_command_line(&executable, &arguments);
+
+        assert_eq!(
+            String::from_utf16_lossy(&child),
+            r#""C:\Users\Edward Laverick\Apps\My App\app.exe" --mode "a value" --quiet"#
+        );
+    }
+
+    #[test]
+    fn doubles_backslashes_before_embedded_quotes() {
+        let executable = wide(r#"C:\Users\Edward Laverick\Apps\app\"name.exe"#);
+        let child = build_child_command_line(&executable, &[]);
+        assert_eq!(
+            String::from_utf16_lossy(&child),
+            r#""C:\Users\Edward Laverick\Apps\app\\\"name.exe""#
         );
     }
 }
