@@ -258,10 +258,10 @@ mod tests {
     fn refuses_ambiguous_existing_executable_prefixes() {
         assert_eq!(
             recover(
-                r"C:\Users\Edward Laverick\Tools\Suite\app.exe --flag",
+                r"C:\Users\Edward Laverick\Tools\Suite.exe Files\app.exe --flag",
                 &[
                     r"C:\Users\Edward Laverick\Tools\Suite.exe",
-                    r"C:\Users\Edward Laverick\Tools\Suite\app.exe",
+                    r"C:\Users\Edward Laverick\Tools\Suite.exe Files\app.exe",
                 ],
             ),
             Err(RecoveryError::AmbiguousExecutable)
