@@ -19,8 +19,8 @@ use windows_sys::Win32::System::Threading::{
     STARTUPINFOW, WaitForSingleObject,
 };
 use windows_sys::Win32::UI::Shell::{
-    SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS, SHELLEXECUTEINFOW,
-    ShellExecuteExW,
+    SEE_MASK_CLASSNAME, SEE_MASK_FLAG_NO_UI, SEE_MASK_NOASYNC, SEE_MASK_NOCLOSEPROCESS,
+    SHELLEXECUTEINFOW, ShellExecuteExW,
 };
 
 use spaceshim::{
@@ -239,6 +239,9 @@ fn launch_elevated_and_wait(
     })?;
 
     let verb = to_wide(OsStr::new("runas"));
+    // Resolve the executable through the exefile ProgID directly rather than
+    // relying on the .exe extension's association mapping.
+    let executable_class = to_wide(OsStr::new("exefile"));
     let parameters = shell_parameter_string(arguments);
     let parameters = if parameters.is_empty() {
         None
@@ -248,10 +251,14 @@ fn launch_elevated_and_wait(
 
     let mut execute_info: SHELLEXECUTEINFOW = unsafe { std::mem::zeroed() };
     execute_info.cbSize = std::mem::size_of::<SHELLEXECUTEINFOW>() as u32;
-    execute_info.fMask = SEE_MASK_NOCLOSEPROCESS | SEE_MASK_NOASYNC | SEE_MASK_FLAG_NO_UI;
+    execute_info.fMask = SEE_MASK_NOCLOSEPROCESS
+        | SEE_MASK_NOASYNC
+        | SEE_MASK_FLAG_NO_UI
+        | SEE_MASK_CLASSNAME;
     execute_info.lpVerb = verb.as_ptr();
     execute_info.lpFile = application_name.as_ptr();
     execute_info.lpParameters = parameters.as_ref().map_or(null(), |value| value.as_ptr());
+    execute_info.lpClass = executable_class.as_ptr();
     execute_info.nShow = 1; // SW_SHOWNORMAL
 
     let launched = unsafe { ShellExecuteExW(&mut execute_info) };
