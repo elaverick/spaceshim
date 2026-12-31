@@ -10,8 +10,8 @@ use windows_sys::Win32::System::Console::{AttachConsole, ATTACH_PARENT_PROCESS};
 use windows_sys::Win32::System::Diagnostics::Debug::OutputDebugStringW;
 use windows_sys::Win32::System::Environment::GetCommandLineW;
 use windows_sys::Win32::System::Threading::{
-    CreateProcessW, GetExitCodeProcess, GetStartupInfoW, WaitForSingleObject,
-    PROCESS_INFORMATION, STARTUPINFOW,
+    CreateProcessW, GetExitCodeProcess, GetStartupInfoW, PROCESS_INFORMATION, STARTUPINFOW,
+    WaitForSingleObject,
 };
 
 use spaceshim::{RecoveryError, build_child_command_line, recover_command};
